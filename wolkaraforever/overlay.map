@@ -47,6 +47,9 @@ wolkaraforever/Shell/de.lproj/Localizable.strings launcher/App/de.lproj/Localiza
 wolkaraforever/Shell/en.lproj/Localizable.strings launcher/App/en.lproj/Localizable.strings add
 wolkaraforever/Shell/fr.lproj/Localizable.strings launcher/App/fr.lproj/Localizable.strings add
 wolkaraforever/Shell/zh-Hant.lproj/Localizable.strings launcher/App/zh-Hant.lproj/Localizable.strings add
+wolkaraforever/Shell/zh-Hant.lproj/Phrases.strings launcher/App/zh-Hant.lproj/Phrases.strings add
+wolkaraforever/Shell/TKZhHant.h launcher/App/TKZhHant.h add
+wolkaraforever/Shell/TKZhHant.m launcher/App/TKZhHant.m add
 wolkaraforever/Shell/main.m launcher/App/main.m replace
 wolkaraforever/Shell/tests/test_background_pacing.m tests/test_background_pacing.m add
 wolkaraforever/Shell/tests/test_execution_mode.m tests/test_execution_mode.m replace
