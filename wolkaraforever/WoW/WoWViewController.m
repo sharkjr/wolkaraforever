@@ -1032,7 +1032,8 @@ static dispatch_queue_t TKForeverUIQueue(void) {
 - (void)offerGermanGameLanguage {
     NSUserDefaults *defaults=NSUserDefaults.standardUserDefaults;
     WKAppLanguage appLanguage=WKLocalization.shared.resolvedLanguage;
-    NSString *gameLocale=appLanguage==WKAppLanguageGerman?@"deDE":appLanguage==WKAppLanguageFrench?@"frFR":nil;
+    NSString *gameLocale=appLanguage==WKAppLanguageGerman?@"deDE":appLanguage==WKAppLanguageFrench?@"frFR":
+        appLanguage==WKAppLanguageChineseTraditional?@"zhTW":nil;
     if (!gameLocale) return;
     if ([_locale isEqual:gameLocale]) return;
     if ([defaults boolForKey:@"WolkaraForeverGameLanguageOfferShown"]) return;
