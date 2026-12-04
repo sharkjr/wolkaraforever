@@ -41,6 +41,7 @@
 #import "ProcessEnd.h"
 #import "WolkaraForeverTheme.h"
 #import "WKLocalization.h"
+#import "TKZhHant.h"
 // Why the developer service refused, in the layer's own vocabulary. The sentence
 // is localized below; the layer's English text is only the fallback for a key the
 // tables do not carry yet.
@@ -797,7 +798,7 @@ static NSString *AKAudioStateDescription(void) {
 - (UIViewController *)statusController {
     UIViewController *controller = [UIViewController new];
     controller.view.backgroundColor = UIColor.systemBackgroundColor;
-    self.status = [UILabel new];
+    self.status = [TKZhHantLabel new];
     self.status.numberOfLines = 0;
     self.status.font = [UIFont monospacedSystemFontOfSize:18 weight:UIFontWeightRegular];
     self.status.translatesAutoresizingMaskIntoConstraints = NO;

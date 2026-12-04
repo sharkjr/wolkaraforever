@@ -6,6 +6,7 @@
 #import "AddonHubLog.h"
 #import "AddonBrowser.h"
 #import "../App/WKLocalization.h"
+#import "../App/TKZhHant.h"
 #import "../App/WolkaraForeverTheme.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
@@ -1415,7 +1416,7 @@ NSArray<TKWoWAddon *> *TKWoWAddonsAtDirectory(NSString *directory) {
                 return;
             }
             self.loadingMore=NO;
-            if (error) { self.browseStatus=error.localizedDescription; TKAddonHubActionFinish(action, TKAddonHubOutcomeFailed, TKAddonHubFailureClassForError(error), nil); }
+            if (error) { self.browseStatus=TKZhHantText(error.localizedDescription); TKAddonHubActionFinish(action, TKAddonHubOutcomeFailed, TKAddonHubFailureClassForError(error), nil); }
             else if ([value isKindOfClass:NSDictionary.class]) {
                 NSNumber *returned=[value[@"id"] isKindOfClass:NSNumber.class]?value[@"id"]:nil;
                 if ([returned isEqual:projectID]) {
@@ -1459,7 +1460,7 @@ NSArray<TKWoWAddon *> *TKWoWAddonsAtDirectory(NSString *directory) {
             }
             self.loadingMore=NO;
             if (error) {
-                self.browseStatus=error.localizedDescription;
+                self.browseStatus=TKZhHantText(error.localizedDescription);
                 TKAddonHubActionFinish(action, TKAddonHubOutcomeFailed, TKAddonHubFailureClassForError(error), nil);
             }
             else {
@@ -1517,7 +1518,7 @@ static NSString *BrowseSortLabel(NSInteger field) {
     TKCurseForgeClient *client=[[TKCurseForgeClient alloc] initWithAPIKey:key];
     [client categoriesForGameID:1 completion:^(id value,NSError *error){
         dispatch_async(dispatch_get_main_queue(),^{
-            if (error) { self.browseStatus=error.localizedDescription; [self.tableView reloadData]; return; }
+            if (error) { self.browseStatus=TKZhHantText(error.localizedDescription); [self.tableView reloadData]; return; }
             NSArray *all=[value isKindOfClass:NSArray.class]?value:@[];
             NSNumber *addOnClass=nil;
             for (NSDictionary *entry in all) if ([entry isKindOfClass:NSDictionary.class] && [entry[@"isClass"] boolValue] && [entry[@"name"] isKindOfClass:NSString.class] && [entry[@"name"] rangeOfString:@"addon" options:NSCaseInsensitiveSearch].location!=NSNotFound && [entry[@"id"] isKindOfClass:NSNumber.class]) { addOnClass=entry[@"id"]; break; }
@@ -1594,7 +1595,7 @@ static NSString *BrowseSortLabel(NSInteger field) {
 }
 - (void)providerFailed:(NSError *)error {
     dispatch_async(dispatch_get_main_queue(),^{
-        self.browseStatus=error.localizedDescription;
+        self.browseStatus=TKZhHantText(error.localizedDescription);
         [self.tableView reloadData];
         [self showProviderError:error];
     });

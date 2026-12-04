@@ -18,6 +18,8 @@
 #import "AddonDiagnosticsViewController.h"
 #import "Updater.h"
 #import "../App/LaunchProgressView.h"
+#import "../App/TKZhHant.h"
+#import <objc/runtime.h>
 #import "../Controller/ControllerInspector.h"
 #import "../Input/InputRouter.h"
 // The interface-mode rule, from its one definition: the overlay puts this same source in this
@@ -534,6 +536,8 @@ static dispatch_queue_t TKForeverUIQueue(void) {
     stateRow.alignment=UIStackViewAlignmentCenter;
     [_activity setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
     _detailLabel=Label(17,UIFontWeightRegular,Muted()); _detailLabel.accessibilityIdentifier=@"wow.detail";
+    // Personal build: the startup page writes English status lines into this label.
+    object_setClass(_detailLabel, TKZhHantLabel.class);
     _versionLabel=Label(17,UIFontWeightRegular,Muted()); _versionLabel.accessibilityIdentifier=@"wow.version";
     _progressBar=[[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
     _progressBar.progressTintColor=Gold(); _progressBar.accessibilityIdentifier=@"wow.progress";
