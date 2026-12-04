@@ -209,6 +209,7 @@
 "locale.esES" = "Espagnol";
 "locale.deDE" = "Allemand";
 "locale.zhCN" = "Chinois simplifié";
+"locale.zhTW" = "Chinois traditionnel";
 
 "home.settings.title" = "Réglages";
 "home.settings.message" = "Les mises à jour s’installent automatiquement tant que l’app est ouverte. Vos réglages et vos addons sont conservés. La préparation au démarrage est distincte du téléchargement des mises à jour.";
