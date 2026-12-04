@@ -45,7 +45,7 @@ static UIColor *Muted(void) { return [UIColor colorWithRed:0.66 green:0.72 blue:
 // is the same row in the same language.
 static NSString *TKWoWLocaleName(NSString *locale) {
     static NSArray<NSString *> *known; static dispatch_once_t once;
-    dispatch_once(&once, ^{ known = @[@"enUS", @"frFR", @"esES", @"deDE", @"zhCN"]; });
+    dispatch_once(&once, ^{ known = @[@"enUS", @"frFR", @"esES", @"deDE", @"zhCN", @"zhTW"]; });
     return WKLocalized([@"locale." stringByAppendingString:[known containsObject:locale] ? locale : @"enUS"]);
 }
 // No saved choice yet: start from the language the installed game is already in (a copy
@@ -53,7 +53,7 @@ static NSString *TKWoWLocaleName(NSString *locale) {
 // English. Starting from English would make the first check plan an English download
 // over a French or German installation.
 static NSString *TKWoWDefaultLocale(NSDictionary *product) {
-    NSArray<NSString *> *supported=@[@"enUS", @"frFR", @"esES", @"deDE", @"zhCN"];
+    NSArray<NSString *> *supported=@[@"enUS", @"frFR", @"esES", @"deDE", @"zhCN", @"zhTW"];
     NSString *documents=NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
     NSString *folder=[product[@"folder"] isKindOfClass:NSString.class] ? product[@"folder"] : nil;
     if (documents.length && folder.length) {
@@ -73,7 +73,12 @@ static NSString *TKWoWDefaultLocale(NSDictionary *product) {
         if ([primary isEqual:@"fr"]) return @"frFR";
         if ([primary isEqual:@"de"]) return @"deDE";
         if ([primary isEqual:@"es"]) return @"esES";
-        if ([primary isEqual:@"zh"]) return @"zhCN";
+        if ([primary isEqual:@"zh"]) {
+            NSString *lower=identifier.lowercaseString;
+            if ([lower containsString:@"hant"] || [lower hasSuffix:@"-tw"] || [lower hasSuffix:@"_tw"] ||
+                [lower hasSuffix:@"-hk"] || [lower hasSuffix:@"_hk"] || [lower hasSuffix:@"-mo"] || [lower hasSuffix:@"_mo"]) return @"zhTW";
+            return @"zhCN";
+        }
         if ([primary isEqual:@"en"]) return @"enUS";
     }
     return @"enUS";
@@ -305,7 +310,7 @@ static dispatch_queue_t TKForeverUIQueue(void) {
     _region=[defaults stringForKey:@"WoWRegion"]?:@"eu";
     if (![@[@"eu",@"us",@"kr",@"tw",@"cn"] containsObject:_region]) _region=@"eu";
     _locale=[defaults stringForKey:@"WoWLocale"]?:TKWoWDefaultLocale(_product);
-    if (![@[@"enUS",@"frFR",@"esES",@"deDE"] containsObject:_locale]) _locale=@"enUS";
+    if (![@[@"enUS",@"frFR",@"esES",@"deDE",@"zhTW"] containsObject:_locale]) _locale=@"enUS";
     return self;
 }
 - (UIButton *)button:(NSString *)identifier action:(SEL)action {
@@ -1339,7 +1344,7 @@ static dispatch_queue_t TKForeverUIQueue(void) {
 }
 - (void)choosePreference:(BOOL)region {
     UIAlertController *sheet=[UIAlertController alertControllerWithTitle:region?WKLocalized(@"home.preferences.region"):WKLocalized(@"home.preferences.downloadLanguage") message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    NSArray *values=region?@[@"eu",@"us",@"kr",@"tw",@"cn"]:@[@"enUS",@"frFR",@"esES",@"deDE",@"zhCN"];
+    NSArray *values=region?@[@"eu",@"us",@"kr",@"tw",@"cn"]:@[@"enUS",@"frFR",@"esES",@"deDE",@"zhCN",@"zhTW"];
     for (NSString *value in values) [sheet addAction:[UIAlertAction actionWithTitle:region?TKWoWRegionName(value):TKWoWLocaleName(value) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         (void)action;
         if (region) [self setGameRegion:value];
