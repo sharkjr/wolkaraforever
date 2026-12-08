@@ -920,6 +920,7 @@ static const NSInteger AKChatChipCount = 5;
     NSUInteger _pendingPasswordGeneration;
     // Personal build: the draft is up because a hardware keyboard's Return asked (takeHardwareReturn).
     BOOL _hardwareChat;
+    NSTimeInterval _hardwareChatEndedAt;
 }
 
 // The launcher's switch, and the platform's install path, ask this before the
@@ -1469,6 +1470,13 @@ static const NSTimeInterval AKSystemKeyboardWait = 0.8, AKSystemKeyboardLateWait
         return NO;
     }
     if (!self.composerInReviewMode) { AKLog(@"hardware Return to the game: the Composer is not in review mode"); return NO; }
+    // Personal build: the Return that just sent (or closed) a hardware draft must not open the next
+    // one, nor reach the game, which would then hold a Return of its own.
+    NSTimeInterval since = NSProcessInfo.processInfo.systemUptime - _hardwareChatEndedAt;
+    if (since < 0.4) {
+        AKLog(@"hardware Return %.0f ms after the draft closed: swallowed", since * 1000);
+        return YES;
+    }
     switch (AKChatComposer.shared.state) {
         case AKChatComposerStateIdle: case AKChatComposerStateCancelled: case AKChatComposerStateFailed: break;
         default: AKLog(@"hardware Return to the game: Composer state=%ld", (long)AKChatComposer.shared.state); return NO;
@@ -1484,7 +1492,7 @@ static const NSTimeInterval AKSystemKeyboardWait = 0.8, AKSystemKeyboardLateWait
     }
     if (!self.keyboardVisible) [self becomeFirstResponder];
     [self applyComposerState];
-    AKLog(@"hardware keyboard: Return opened the Composer for typing (input method candidates in the draft)");
+    AKLog(@"hardware keyboard: Return opened the Composer for typing (input method candidates in the draft) at %.3f", NSProcessInfo.processInfo.systemUptime);
     return YES;
 }
 - (void)draftEditorLetGo { if (!_handingOver) _keyboardRequested = NO; }
@@ -1627,6 +1635,7 @@ static const NSTimeInterval AKSystemKeyboardWait = 0.8, AKSystemKeyboardLateWait
     AKLog(@"the keyboard is iPadOS's again (for dictation)");
 }
 - (void)dismissKeyboard {
+    if (_hardwareChat) _hardwareChatEndedAt = NSProcessInfo.processInfo.systemUptime;
     _hardwareChat = NO;
     [_textBridge end];
     _keyboardRequested = NO;
