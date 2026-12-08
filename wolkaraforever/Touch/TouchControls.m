@@ -305,6 +305,8 @@ static NSString *TKASCIIForUsage(UIKeyboardHIDUsage usage, BOOL shift, BOOL caps
         return;
     }
     _didSubmitDraft = NO;
+    static unsigned tkChangeLogged;
+    if (tkChangeLogged < 40) { tkChangeLogged++; AKLog(@"draft changed length=%lu marked=%d", (unsigned long)self.text.length, self.markedTextRange != nil); }
     [self.inputOwner draftEditorChanged:self.text];
     [self.inputOwner updateDraftButtons];
 }
@@ -418,11 +420,13 @@ static BOOL TKIsShift(UIKeyboardHIDUsage usage) {
 // other key (and every key in input-method mode) takes UIKit's path, where Zhuyin composes and
 // offers its candidates. A Shift pressed and released alone switches between the two.
 - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
-    if (!self.inputOwner.hardwareChat) { [super pressesBegan:presses withEvent:event]; return; }
+    if (!TKHardwareReturnComposerEnabled()) { [super pressesBegan:presses withEvent:event]; return; }
     NSMutableSet<UIPress *> *rest = [NSMutableSet set];
     for (UIPress *press in presses) {
         UIKey *key = press.key;
         if (!key) { [rest addObject:press]; continue; }
+        static unsigned tkPressLogged;
+        if (tkPressLogged < 12) { tkPressLogged++; AKLog(@"draft hardware press usage=%ld english=%d marked=%d hardwareChat=%d", (long)key.keyCode, _tkEnglish, self.markedTextRange != nil, self.inputOwner.hardwareChat); }
         if (TKIsShift(key.keyCode)) {
             _tkShiftAlone = YES;
             _tkShiftDownAt = press.timestamp;
@@ -454,7 +458,7 @@ static BOOL TKIsShift(UIKeyboardHIDUsage usage) {
     return rest;
 }
 - (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
-    if (self.inputOwner.hardwareChat) {
+    if (TKHardwareReturnComposerEnabled()) {
         for (UIPress *press in presses) {
             if (!press.key || !TKIsShift(press.key.keyCode)) continue;
             if (_tkShiftAlone && press.timestamp - _tkShiftDownAt < 0.6 && !self.markedTextRange) {
@@ -1412,6 +1416,12 @@ static const NSTimeInterval AKSystemKeyboardWait = 0.8, AKSystemKeyboardLateWait
         if (!controls->_keyboardInput.isFirstResponder) return;
         BOOL hardware = hardwareKeyboardAttached();
         if (!late) AKLog(@"hardware keyboard %@", hardware ? @"attached" : @"absent");
+        // Personal build: the layer's keys replace iPadOS's keyboard, and with it the input
+        // method's candidate bar; a hardware keyboard types (and picks candidates) without them.
+        if (hardware && TKHardwareReturnComposerEnabled()) {
+            AKLog(@"hardware keyboard typing: the layer's own keys stay hidden so the input method keeps its candidates");
+            return;
+        }
         if (!controls->_systemKeyboardSeen) {
             if (!hardware && !late) {
                 AKLog(@"software keyboard not up yet and no hardware keyboard: waiting for it");
@@ -1429,14 +1439,20 @@ static const NSTimeInterval AKSystemKeyboardWait = 0.8, AKSystemKeyboardLateWait
 - (BOOL)keyboardRequested { return _keyboardRequested; }
 - (BOOL)hardwareChat { return _hardwareChat; }
 - (BOOL)takeHardwareReturn {
-    if (!TKHardwareReturnComposerEnabled() || !hardwareKeyboardAttached()) return NO;
+    if (!TKHardwareReturnComposerEnabled() || !hardwareKeyboardAttached()) {
+        AKLog(@"hardware Return to the game: setting=%d keyboard=%d", TKHardwareReturnComposerEnabled(), hardwareKeyboardAttached());
+        return NO;
+    }
     // The game's own fields keep their Return: a password box, the login's account box, and anything
     // already typing through the controls.
-    if (self.keyboardVisible || _protectedField || _secureOn || [self typingIntoLoginAccountBox]) return NO;
-    if (!self.composerInReviewMode) return NO;
+    if (self.keyboardVisible || _protectedField || _secureOn || [self typingIntoLoginAccountBox]) {
+        AKLog(@"hardware Return to the game: keyboardVisible=%d protected=%d secure=%d loginBox=%d", self.keyboardVisible, _protectedField, _secureOn, [self typingIntoLoginAccountBox]);
+        return NO;
+    }
+    if (!self.composerInReviewMode) { AKLog(@"hardware Return to the game: the Composer is not in review mode"); return NO; }
     switch (AKChatComposer.shared.state) {
         case AKChatComposerStateIdle: case AKChatComposerStateCancelled: case AKChatComposerStateFailed: break;
-        default: return NO;
+        default: AKLog(@"hardware Return to the game: Composer state=%ld", (long)AKChatComposer.shared.state); return NO;
     }
     [self cancelTouches];
     _hardwareChat = YES;
