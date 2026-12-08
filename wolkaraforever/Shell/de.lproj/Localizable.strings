@@ -887,6 +887,8 @@
 "chat.composer.settings.remove" = "%@ entfernen";
 "chat.composer.settings.save" = "Sichern";
 "chat.composer.settings.done" = "Fertig";
+"chat.composer.settings.hardwareReturn.toGame" = "Hardwaretastatur: Eingabetaste direkt an das Spiel";
+"chat.composer.settings.hardwareReturn.toComposer" = "Hardwaretastatur: Eingabetaste öffnet diese Karte (Eingabemethode mit Kandidaten)";
 "chat.composer.destination.title" = "Bezeichnung";
 "chat.composer.destination.command" = "Befehl, zum Beispiel /say";
 

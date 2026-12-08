@@ -456,6 +456,10 @@
 "touch.settings.shoulderSize.value" = "肩鍵大小 · %.0f%%";
 "touch.settings.stickSize" = "搖桿與 ABXY 大小";
 "touch.settings.stickSize.value" = "搖桿與 ABXY 大小 · %.0f%%";
+"touch.settings.moveSensitivity" = "移動搖桿靈敏度";
+"touch.settings.moveSensitivity.value" = "移動搖桿靈敏度 · %.0f%%";
+"touch.settings.cameraSensitivity" = "鏡頭搖桿靈敏度";
+"touch.settings.cameraSensitivity.value" = "鏡頭搖桿靈敏度 · %.0f%%";
 "touch.settings.outerTriggers" = "扳機鍵放外側";
 "touch.settings.outerTriggers.simple" = "簡易配置沒有扳機鍵可以移動。";
 "touch.settings.sticksOnly" = "只顯示搖桿和跳躍（隱藏其他按鈕）";
@@ -881,6 +885,8 @@
 "chat.composer.settings.remove" = "移除 %@";
 "chat.composer.settings.save" = "儲存";
 "chat.composer.settings.done" = "完成";
+"chat.composer.settings.hardwareReturn.toGame" = "外接鍵盤：Enter 改回直接交給遊戲";
+"chat.composer.settings.hardwareReturn.toComposer" = "外接鍵盤：Enter 改為開啟這張輸入卡（可注音選字）";
 "chat.composer.destination.title" = "名稱";
 "chat.composer.destination.command" = "指令，例如 /say";
 
