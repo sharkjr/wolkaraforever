@@ -1,29 +1,39 @@
 diff --git a/translation/AppKit/AppKit.m b/translation/AppKit/AppKit.m
-index dd8166c..ea6ede4 100644
 --- a/translation/AppKit/AppKit.m
 +++ b/translation/AppKit/AppKit.m
-@@ -860,11 +860,19 @@ static NSEventModifierFlags AKFlagsWithoutKey(NSEventModifierFlags flags, UIKeyb
+@@ -860,11 +860,30 @@
          (void)pad;AKHostView *view=weakSelf;if(!view || !view.window.isKeyWindow)return;
          if(view->_controllerTouchpadActive)return;
          if([view ak_consumeBatterySaverInput:@"mouse"])return;
-+        // Personal build: a wheel's report is a notch, but its size is the device's (and a
-+        // return to rest arrives as 0, 0). The game reads non-precise deltas as lines, so a
-+        // fraction of a line did nothing: each notch is posted as one whole line, rests are dropped.
++        // Personal build: on iPadOS a mouse wheel arrives as a smoothed stream on the pad's x axis
++        // (y stays 0): a notch is a burst of growing values (0.02, 14, 69 ... 340) ending in a 0.
++        // The game reads non-precise deltas as lines and only zooms or scrolls on deltaY, so a
++        // burst becomes whole vertical lines: one at once, then one per TKWheelStep of travel.
++        // Nothing goes on deltaX, so no horizontal scroll reaches the game.
++        static const float TKWheelStep = 160;
++        static float tkWheelTravel; static int tkWheelLines; static BOOL tkWheelBurst;
 +        static unsigned tkScrollLogged;
-+        if (tkScrollLogged < 24) { tkScrollLogged++; AKLog(@"mouse wheel raw x=%.3f y=%.3f", x, y); }
-+        if (x == 0 && y == 0) return;
-+        float lx = x == 0 ? 0 : (fabsf(x) < 1 ? copysignf(1, x) : roundf(x));
-+        float ly = y == 0 ? 0 : (fabsf(y) < 1 ? copysignf(1, y) : roundf(y));
++        float v = y != 0 ? y : x;
++        if (fabsf(v) < 0.01f) {
++            if (tkWheelBurst && tkScrollLogged < 60) { tkScrollLogged++; AKLog(@"mouse wheel burst travel=%.0f lines=%d", tkWheelTravel, tkWheelLines); }
++            tkWheelBurst = NO; tkWheelTravel = 0; tkWheelLines = 0;
++            return;
++        }
++        if (tkWheelBurst && (v > 0) != (tkWheelTravel > 0)) { tkWheelTravel = 0; tkWheelLines = 0; }
++        tkWheelBurst = YES; tkWheelTravel += v;
++        int due = 1 + (int)(fabsf(tkWheelTravel) / TKWheelStep);
++        if (due <= tkWheelLines) return;
++        float lines = copysignf(due - tkWheelLines, v); tkWheelLines = due;
          NSEvent *event=[NSEvent new];event.window=view.nsWindow;event.type=NSEventTypeScrollWheel;
          event.locationInWindow=view.nsWindow.ak_mouseLocation;event.modifierFlags=view->_mods;
          // GCMouse reports the device's own direction. AppKit's deltas follow
          // natural scrolling, the default on the iPad as on the Mac.
 -        event.deltaX=event.scrollingDeltaX=-x;event.deltaY=event.scrollingDeltaY=-y;
-+        event.deltaX=event.scrollingDeltaX=-lx;event.deltaY=event.scrollingDeltaY=-ly;
++        event.deltaX=event.scrollingDeltaX=0;event.deltaY=event.scrollingDeltaY=-lines;
          event.timestamp=NSProcessInfo.processInfo.systemUptime;[NSApp postEvent:event atStart:NO];
      };
      AKLog(@"raw mouse input installed");
-@@ -1294,9 +1302,38 @@ static BOOL AKIsFinger(NSSet<UITouch *> *t) { return t.anyObject.type == UITouch
+@@ -1294,9 +1313,38 @@
          [NSApp postEvent:e atStart:NO];
      }
  }
@@ -65,13 +75,3 @@ index dd8166c..ea6ede4 100644
  @end
  
  @interface AKHostViewController : UIViewController
-@@ -1756,3 +1793,9 @@ int NSApplicationMain(int argc, const char *argv[]) {
-     [[NSApplication sharedApplication] run];
-     return 0;
- }
-+
-+// Personal build: the game asks every scroll event this (it was an unimplemented stub, logged
-+// once). Wheel notches and the touch paths post whole lines, so no event here is a pixel delta.
-+@implementation NSEvent (TKScrollPrecision)
-+- (BOOL)hasPreciseScrollingDeltas { return NO; }
-+@end
