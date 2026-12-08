@@ -891,6 +891,8 @@
 "chat.composer.settings.done" = "Terminé";
 "chat.composer.settings.hardwareReturn.toGame" = "Clavier physique : Entrée va directement au jeu";
 "chat.composer.settings.hardwareReturn.toComposer" = "Clavier physique : Entrée ouvre cette carte (candidats de la méthode de saisie)";
+"chat.composer.hardware.english" = "Anglais (Maj : méthode de saisie)";
+"chat.composer.hardware.inputMethod" = "Méthode de saisie (Maj : anglais)";
 "chat.composer.destination.title" = "Nom";
 "chat.composer.destination.command" = "Commande, par exemple /say";
 

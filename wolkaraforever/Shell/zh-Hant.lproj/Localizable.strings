@@ -887,6 +887,8 @@
 "chat.composer.settings.done" = "完成";
 "chat.composer.settings.hardwareReturn.toGame" = "外接鍵盤：Enter 改回直接交給遊戲";
 "chat.composer.settings.hardwareReturn.toComposer" = "外接鍵盤：Enter 改為開啟這張輸入卡（可注音選字）";
+"chat.composer.hardware.english" = "英文（按 Shift 切回輸入法）";
+"chat.composer.hardware.inputMethod" = "輸入法（按 Shift 切換英文）";
 "chat.composer.destination.title" = "名稱";
 "chat.composer.destination.command" = "指令，例如 /say";
 
