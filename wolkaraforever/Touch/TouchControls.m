@@ -166,6 +166,15 @@ static BOOL hardwareKeyboardAttached(void) {
     id (*call)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
     return call((id)cls, sel) != nil;
 }
+// Personal build: a hardware keyboard's Return opens the Composer for typing, so an input method
+// (Zhuyin, Pinyin) composes in a real UIKit text view instead of the game getting raw key
+// characters. A stored choice wins; without one it is on when the app speaks Chinese.
+static NSString *const TKHardwareReturnComposerKey = @"TKHardwareReturnOpensComposer";
+static BOOL TKHardwareReturnComposerEnabled(void) {
+    id saved = [NSUserDefaults.standardUserDefaults objectForKey:TKHardwareReturnComposerKey];
+    if ([saved isKindOfClass:NSNumber.class]) return [saved boolValue];
+    return [AKHostLanguageCode() hasPrefix:@"zh"];
+}
 
 @interface AKTouchControls (KeyboardState)
 - (void)updateKeyboardButton;
@@ -181,6 +190,9 @@ static BOOL hardwareKeyboardAttached(void) {
 // The draft editor gave up the keyboard on its own (not for dictation): the request it was opened for is over, so it
 // takes the keyboard again only when its owner asks (device fix 2).
 - (void)draftEditorLetGo;
+// Personal build: the draft was opened by a hardware keyboard's Return (takeHardwareReturn).
+- (BOOL)hardwareChat;
+- (void)composerCancel;
 @end
 
 // The Composer's card, which this file draws because it is the file that owns the draft editor,
@@ -374,6 +386,20 @@ static BOOL hardwareKeyboardAttached(void) {
         if (input && input.inputOwner.keyboardRequested && !input.isFirstResponder) [input becomeFirstResponder];
     }];
 }
+// Personal build: Escape on a hardware keyboard cancels a draft the keyboard's Return opened (and
+// closes the game's chat). Not while the input method is composing: its own Escape comes first.
+- (NSArray<UIKeyCommand *> *)keyCommands {
+    NSArray<UIKeyCommand *> *base = [super keyCommands] ?: @[];
+    if (!self.inputOwner.hardwareChat || self.markedTextRange) return base;
+    UIKeyCommand *escape = [UIKeyCommand keyCommandWithInput:UIKeyInputEscape modifierFlags:0 action:@selector(tk_hardwareEscape:)];
+    escape.wantsPriorityOverSystemBehavior = YES;
+    return [base arrayByAddingObject:escape];
+}
+- (void)tk_hardwareEscape:(UIKeyCommand *)command {
+    (void)command;
+    AKLog(@"hardware keyboard: Escape cancels the draft");
+    [self.inputOwner composerCancel];
+}
 // The keyboard's Return. Mobile: Send puts the draft in the game's chat, exactly as the Send button does (Replace is the
 // button that only fills the selected field). Standard: Done replaces the field, as it always has. Deferred until UIKit
 // finishes the edit that brought it; this never mutates its document from inside that edit.
@@ -384,6 +410,12 @@ static BOOL hardwareKeyboardAttached(void) {
     [NSRunLoop.mainRunLoop performInModes:@[NSRunLoopCommonModes] block:^{
         AKKeyboardTextView *input = weakSelf;
         if (!input || input->_session != session) return;
+        if (input.inputOwner.hardwareChat) {
+            // Hardware keyboard: Return sends the line; Return on an empty draft closes the chat.
+            NSString *line = [input.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+            if (line.length) [input sendDraftToChat]; else [input.inputOwner composerCancel];
+            return;
+        }
         if (mobile) [input sendDraftToChat]; else [input forwardCommittedText];
     }];
 }
@@ -777,6 +809,8 @@ static const NSInteger AKChatChipCount = 5;
     // only has its password field back once it is active again.
     NSString *_pendingPassword;
     NSUInteger _pendingPasswordGeneration;
+    // Personal build: the draft is up because a hardware keyboard's Return asked (takeHardwareReturn).
+    BOOL _hardwareChat;
 }
 
 // The launcher's switch, and the platform's install path, ask this before the
@@ -1286,6 +1320,8 @@ static const NSTimeInterval AKSystemKeyboardWait = 0.8, AKSystemKeyboardLateWait
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         AKTouchControls *controls = weakSelf;
         if (!controls || controls->_keyboardRequest != request || !controls.keyboardVisible || controls->_ownKeyboard) return;
+        // A hardware keyboard is typing: its input method needs no on-screen keys.
+        if (controls->_hardwareChat) return;
         // The layer's own keys are the composer's; the password field (iPad touch) never gets them.
         if (!controls->_keyboardInput.isFirstResponder) return;
         BOOL hardware = hardwareKeyboardAttached();
@@ -1305,6 +1341,31 @@ static const NSTimeInterval AKSystemKeyboardWait = 0.8, AKSystemKeyboardLateWait
     });
 }
 - (BOOL)keyboardRequested { return _keyboardRequested; }
+- (BOOL)hardwareChat { return _hardwareChat; }
+- (BOOL)takeHardwareReturn {
+    if (!TKHardwareReturnComposerEnabled() || !hardwareKeyboardAttached()) return NO;
+    // The game's own fields keep their Return: a password box, the login's account box, and anything
+    // already typing through the controls.
+    if (self.keyboardVisible || _protectedField || _secureOn || [self typingIntoLoginAccountBox]) return NO;
+    if (!self.composerInReviewMode) return NO;
+    switch (AKChatComposer.shared.state) {
+        case AKChatComposerStateIdle: case AKChatComposerStateCancelled: case AKChatComposerStateFailed: break;
+        default: return NO;
+    }
+    [self cancelTouches];
+    _hardwareChat = YES;
+    BOOL opened = [AKChatComposer.shared openForTypingWithSource:AKChatComposerSourceKeyboard];
+    if (!opened) {
+        AKLog(@"hardware keyboard: the Composer did not open; Return goes to the game");
+        [self dismissKeyboard];
+        [self applyComposerState];
+        return NO;
+    }
+    if (!self.keyboardVisible) [self becomeFirstResponder];
+    [self applyComposerState];
+    AKLog(@"hardware keyboard: Return opened the Composer for typing (input method candidates in the draft)");
+    return YES;
+}
 - (void)draftEditorLetGo { if (!_handingOver) _keyboardRequested = NO; }
 - (BOOL)resignFirstResponder {
     BOOL accepted = [_keyboardInput resignFirstResponder];
@@ -1445,6 +1506,7 @@ static const NSTimeInterval AKSystemKeyboardWait = 0.8, AKSystemKeyboardLateWait
     AKLog(@"the keyboard is iPadOS's again (for dictation)");
 }
 - (void)dismissKeyboard {
+    _hardwareChat = NO;
     [_textBridge end];
     _keyboardRequested = NO;
     // Back to iPadOS's own keyboard for the next request: dictation's microphone
@@ -2313,6 +2375,8 @@ static const unsigned short AKKeyF12 = 111;
     [composer userChangedDraft:text];
     [composer sendWithDestination:nil];
     [self applyComposerState];
+    // Hardware keyboard: the line went, so the keys belong to the game again.
+    if (_hardwareChat && composer.state == AKChatComposerStateIdle) [self dismissKeyboard];
 }
 
 - (void)composerCancel {
@@ -2410,6 +2474,14 @@ static const unsigned short AKKeyF12 = 111;
             AKChatDeliveryModeSet(AKChatDeliveryModeReview);
         }
         [controls applyComposerState];
+    }]];
+    BOOL hardwareReturn = TKHardwareReturnComposerEnabled();
+    [sheet addAction:[UIAlertAction actionWithTitle:AKHostLocalized(hardwareReturn
+            ? @"chat.composer.settings.hardwareReturn.toGame" : @"chat.composer.settings.hardwareReturn.toComposer")
+        style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        (void)action;
+        [NSUserDefaults.standardUserDefaults setBool:!hardwareReturn forKey:TKHardwareReturnComposerKey];
+        AKLog(@"hardware keyboard: Return %@", hardwareReturn ? @"goes to the game" : @"opens the Composer");
     }]];
     if (store.all.count < [AKChatDestinationStore maximumCount]) {
         [sheet addAction:[UIAlertAction actionWithTitle:AKHostLocalized(@"chat.composer.settings.add")

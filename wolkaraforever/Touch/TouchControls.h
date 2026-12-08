@@ -163,4 +163,9 @@ extern void AKTouchReleaseEverything(void);
 // Open the Composer from one of this library's own controls. A mapped button arrives as the
 // notification above and lands here too, so every entry path is one method.
 - (void)openChatComposerFromSource:(AKChatComposerSource)source;
+// Personal build: the game's view asks this when a hardware keyboard's Return (no modifiers) goes
+// down. YES: the controls took it - the game's chat is opened through the Composer and the card's
+// draft takes the keyboard, so iPadOS's input method (Zhuyin, Pinyin) can show its candidates.
+// The caller then posts neither that Return nor its release. NO: post it to the game as usual.
+- (BOOL)takeHardwareReturn;
 @end
