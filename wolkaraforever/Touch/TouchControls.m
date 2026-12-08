@@ -169,12 +169,16 @@ static BOOL hardwareKeyboardAttached(void) {
 // Personal build: a hardware keyboard's Return opens the Composer for typing, so an input method
 // (Zhuyin, Pinyin) composes in a real UIKit text view instead of the game getting raw key
 // characters. A stored choice wins; without one it is on when the app speaks Chinese.
-static NSString *const TKHardwareReturnComposerKey = @"TKHardwareReturnOpensComposer";
+// (v2: the first key held an accidental "off" from a zhtw test; a fresh key starts on again.)
+static NSString *const TKHardwareReturnComposerKey = @"TKHardwareReturnOpensComposer.v2";
 static BOOL TKHardwareReturnComposerEnabled(void) {
     id saved = [NSUserDefaults.standardUserDefaults objectForKey:TKHardwareReturnComposerKey];
     if ([saved isKindOfClass:NSNumber.class]) return [saved boolValue];
     return [AKHostLanguageCode() hasPrefix:@"zh"];
 }
+// Personal build: a lone Shift switches a draft between the input method and English whenever a
+// Chinese-speaking app types into it on a hardware keyboard, whatever opened the draft.
+static BOOL TKShiftSwitchEnabled(void) { return [AKHostLanguageCode() hasPrefix:@"zh"]; }
 
 @interface AKTouchControls (KeyboardState)
 - (void)updateKeyboardButton;
@@ -434,7 +438,7 @@ static BOOL TKIsShift(UIKeyboardHIDUsage usage) {
 // other key (and every key in input-method mode) takes UIKit's path, where Zhuyin composes and
 // offers its candidates. A Shift pressed and released alone switches between the two.
 - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
-    if (!TKHardwareReturnComposerEnabled()) { [super pressesBegan:presses withEvent:event]; return; }
+    if (!TKShiftSwitchEnabled()) { [super pressesBegan:presses withEvent:event]; return; }
     NSMutableSet<UIPress *> *rest = [NSMutableSet set];
     for (UIPress *press in presses) {
         UIKey *key = press.key;
@@ -472,7 +476,7 @@ static BOOL TKIsShift(UIKeyboardHIDUsage usage) {
     return rest;
 }
 - (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
-    if (TKHardwareReturnComposerEnabled()) {
+    if (TKShiftSwitchEnabled()) {
         for (UIPress *press in presses) {
             if (!press.key || !TKIsShift(press.key.keyCode)) continue;
             if (_tkShiftAlone && press.timestamp - _tkShiftDownAt < 0.6 && !self.markedTextRange) {

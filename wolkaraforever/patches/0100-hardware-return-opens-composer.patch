@@ -26,10 +26,12 @@ diff --git a/translation/AppKit/AppKit.m b/translation/AppKit/AppKit.m
 +        float lines = copysignf(due - tkWheelLines, v); tkWheelLines = due;
          NSEvent *event=[NSEvent new];event.window=view.nsWindow;event.type=NSEventTypeScrollWheel;
          event.locationInWindow=view.nsWindow.ak_mouseLocation;event.modifierFlags=view->_mods;
-         // GCMouse reports the device's own direction. AppKit's deltas follow
-         // natural scrolling, the default on the iPad as on the Mac.
+-        // GCMouse reports the device's own direction. AppKit's deltas follow
+-        // natural scrolling, the default on the iPad as on the Mac.
 -        event.deltaX=event.scrollingDeltaX=-x;event.deltaY=event.scrollingDeltaY=-y;
-+        event.deltaX=event.scrollingDeltaX=0;event.deltaY=event.scrollingDeltaY=-lines;
++        // The x-axis stream already runs the way the game wants (zhtw3 tested the negated
++        // sign: the wheel zoomed backwards).
++        event.deltaX=event.scrollingDeltaX=0;event.deltaY=event.scrollingDeltaY=lines;
          event.timestamp=NSProcessInfo.processInfo.systemUptime;[NSApp postEvent:event atStart:NO];
      };
      AKLog(@"raw mouse input installed");
