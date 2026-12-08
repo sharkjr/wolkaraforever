@@ -215,9 +215,46 @@ static BOOL TKHardwareReturnComposerEnabled(void) {
 - (void)discardDraft;
 - (BOOL)canModifyDraft;
 - (BOOL)canReplaceField;
+// Personal build: English typing on a hardware keyboard (one tap of Shift switches), so a player
+// whose iPadOS input method is Zhuyin can type a word in English without leaving it.
+@property (nonatomic, readonly) BOOL tkEnglish;
 @end
 
+// Personal build: the US key under a HID usage, for English typing (letters, digits, punctuation,
+// space). Nil for any other key, which then takes its ordinary UIKit path.
+static NSString *TKASCIIForUsage(UIKeyboardHIDUsage usage, BOOL shift, BOOL caps) {
+    if (usage >= UIKeyboardHIDUsageKeyboardA && usage <= UIKeyboardHIDUsageKeyboardZ) {
+        unichar c = (unichar)('a' + (usage - UIKeyboardHIDUsageKeyboardA));
+        if (shift != caps) c = (unichar)(c - 'a' + 'A');
+        return [NSString stringWithCharacters:&c length:1];
+    }
+    if (usage >= UIKeyboardHIDUsageKeyboard1 && usage <= UIKeyboardHIDUsageKeyboard0) {
+        NSUInteger i = usage - UIKeyboardHIDUsageKeyboard1;
+        return [(shift ? @"!@#$%^&*()" : @"1234567890") substringWithRange:NSMakeRange(i, 1)];
+    }
+    switch (usage) {
+        case UIKeyboardHIDUsageKeyboardSpacebar: return @" ";
+        case UIKeyboardHIDUsageKeyboardHyphen: return shift ? @"_" : @"-";
+        case UIKeyboardHIDUsageKeyboardEqualSign: return shift ? @"+" : @"=";
+        case UIKeyboardHIDUsageKeyboardOpenBracket: return shift ? @"{" : @"[";
+        case UIKeyboardHIDUsageKeyboardCloseBracket: return shift ? @"}" : @"]";
+        case UIKeyboardHIDUsageKeyboardBackslash: return shift ? @"|" : @"\\";
+        case UIKeyboardHIDUsageKeyboardSemicolon: return shift ? @":" : @";";
+        case UIKeyboardHIDUsageKeyboardQuote: return shift ? @"\"" : @"'";
+        case UIKeyboardHIDUsageKeyboardGraveAccentAndTilde: return shift ? @"~" : @"`";
+        case UIKeyboardHIDUsageKeyboardComma: return shift ? @"<" : @",";
+        case UIKeyboardHIDUsageKeyboardPeriod: return shift ? @">" : @".";
+        case UIKeyboardHIDUsageKeyboardSlash: return shift ? @"?" : @"/";
+        default: return nil;
+    }
+}
+
 @implementation AKKeyboardTextView {
+    // Personal build: English typing, a Shift pressed with nothing else since, and the presses
+    // this view typed itself (their releases are not UIKit's either).
+    BOOL _tkEnglish, _tkShiftAlone;
+    NSTimeInterval _tkShiftDownAt;
+    NSMutableSet<UIPress *> *_tkTyped;
     NSMutableSet *_dictationPlaceholders;
     BOOL _acceptingInput, _didSubmitDraft, _resignedForDictation;
     // Whether UIKit is holding provisional (marked) text in this document. The marked text
@@ -371,6 +408,70 @@ static BOOL TKHardwareReturnComposerEnabled(void) {
         AKKeyboardTextView *input = weakSelf;
         if (input && input.inputOwner.keyboardRequested && !input.isFirstResponder) [input becomeFirstResponder];
     }];
+}
+- (BOOL)tkEnglish { return _tkEnglish; }
+static BOOL TKIsShift(UIKeyboardHIDUsage usage) {
+    return usage == UIKeyboardHIDUsageKeyboardLeftShift || usage == UIKeyboardHIDUsageKeyboardRightShift;
+}
+// Personal build: a hardware keyboard typing into a draft its Return opened. In English, the
+// printable keys are typed here as US characters, so the input method never sees them; every
+// other key (and every key in input-method mode) takes UIKit's path, where Zhuyin composes and
+// offers its candidates. A Shift pressed and released alone switches between the two.
+- (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    if (!self.inputOwner.hardwareChat) { [super pressesBegan:presses withEvent:event]; return; }
+    NSMutableSet<UIPress *> *rest = [NSMutableSet set];
+    for (UIPress *press in presses) {
+        UIKey *key = press.key;
+        if (!key) { [rest addObject:press]; continue; }
+        if (TKIsShift(key.keyCode)) {
+            _tkShiftAlone = YES;
+            _tkShiftDownAt = press.timestamp;
+            [rest addObject:press];
+            continue;
+        }
+        _tkShiftAlone = NO;
+        UIKeyModifierFlags held = key.modifierFlags;
+        NSString *ascii = nil;
+        if (_tkEnglish && !self.markedTextRange &&
+            !(held & (UIKeyModifierCommand | UIKeyModifierControl | UIKeyModifierAlternate)))
+            ascii = TKASCIIForUsage(key.keyCode, (held & UIKeyModifierShift) != 0, (held & UIKeyModifierAlphaShift) != 0);
+        if (ascii) {
+            if (!_tkTyped) _tkTyped = [NSMutableSet set];
+            [_tkTyped addObject:press];
+            [self insertText:ascii];
+        } else {
+            [rest addObject:press];
+        }
+    }
+    if (rest.count) [super pressesBegan:rest withEvent:event];
+}
+- (NSSet<UIPress *> *)tk_releases:(NSSet<UIPress *> *)presses {
+    NSMutableSet<UIPress *> *rest = [NSMutableSet set];
+    for (UIPress *press in presses) {
+        if ([_tkTyped containsObject:press]) { [_tkTyped removeObject:press]; continue; }
+        [rest addObject:press];
+    }
+    return rest;
+}
+- (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    if (self.inputOwner.hardwareChat) {
+        for (UIPress *press in presses) {
+            if (!press.key || !TKIsShift(press.key.keyCode)) continue;
+            if (_tkShiftAlone && press.timestamp - _tkShiftDownAt < 0.6 && !self.markedTextRange) {
+                _tkEnglish = !_tkEnglish;
+                AKLog(@"hardware keyboard: Shift switched the draft to %@", _tkEnglish ? @"English" : @"the input method");
+                [self.inputOwner applyComposerState];
+            }
+            _tkShiftAlone = NO;
+        }
+    }
+    NSSet<UIPress *> *rest = [self tk_releases:presses];
+    if (rest.count) [super pressesEnded:rest withEvent:event];
+}
+- (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    _tkShiftAlone = NO;
+    NSSet<UIPress *> *rest = [self tk_releases:presses];
+    if (rest.count) [super pressesCancelled:rest withEvent:event];
 }
 // Personal build: Escape on a hardware keyboard cancels a draft the keyboard's Return opened (and
 // closes the game's chat). Not while the input method is composing: its own Escape comes first.
@@ -2276,6 +2377,10 @@ static const unsigned short AKKeyF12 = 111;
             break;
     }
     BOOL failed = composer.state == AKChatComposerStateFailed;
+    // Personal build: a hardware keyboard's draft says which way it types, and how to switch.
+    if (_hardwareChat && !failed && stateText.length)
+        stateText = [stateText stringByAppendingFormat:@" · %@", AKHostLocalized(_keyboardInput.tkEnglish
+            ? @"chat.composer.hardware.english" : @"chat.composer.hardware.inputMethod")];
     _composerLabel.text = stateText;
     _composerLabel.textColor = failed ? UIColor.systemOrangeColor : UIColor.lightGrayColor;
     _composerLabel.isAccessibilityElement = YES;
