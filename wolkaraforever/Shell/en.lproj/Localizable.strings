@@ -888,6 +888,8 @@
 "chat.composer.settings.remove" = "Remove %@";
 "chat.composer.settings.save" = "Save";
 "chat.composer.settings.done" = "Done";
+"chat.composer.settings.hardwareReturn.toGame" = "Hardware keyboard: Return goes straight to the game";
+"chat.composer.settings.hardwareReturn.toComposer" = "Hardware keyboard: Return opens this card (input method candidates)";
 "chat.composer.destination.title" = "Name";
 "chat.composer.destination.command" = "Command, for example /say";
 
