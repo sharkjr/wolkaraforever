@@ -28,7 +28,7 @@ jobs:
     name: Unsigned .ipa
     # The package uses the same iOS 27 toolchain as the manually dispatched
     # native regression lane. Keep the package verifier and roots policy below.
-    runs-on: xcode-27
+    runs-on: macos-26 # personal fork: upstream's xcode-27 runner is not available here
     steps:
       - uses: actions/checkout@v5
         with:
@@ -38,7 +38,8 @@ jobs:
 
       - name: Use Xcode 27
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)"
+          xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
           xcodebuild -version
 
       - name: Decide whether there is anything to do
