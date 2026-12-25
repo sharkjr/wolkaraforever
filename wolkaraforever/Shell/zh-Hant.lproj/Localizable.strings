@@ -325,8 +325,6 @@
 "shell.elapsed.value" = "%@ %@";
 "shell.preparationComplete" = "準備完成。正在載入遊戲…";
 "shell.waitingForLocal" = "正在等待本機連線…\n如果使用行動數據，請暫時在控制中心關閉它並回到這裡。我們會在兩分鐘內持續重試，不會關閉 App。\n準備完成後，再開啟行動數據連線到遊戲。";
-"shell.cloudSync" = "正在同步 Steam Cloud 存檔…";
-"shell.cloudFailed" = "Steam Cloud 同步失敗（%@:%ld）。存檔已保留。請參閱 SteamCloud/%@/sync.log。";
 "shell.logUnavailable" = "無法開啟原生執行記錄。";
 "shell.importFirst" = "執行開發載入器前，請先把 App 匯入資料庫。";
 "shell.retry.reopen" = "請關閉並重新開啟 App 再試一次。";
