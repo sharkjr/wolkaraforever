@@ -1,0 +1,39 @@
+# Personal fork only: build the unsigned .ipa of this branch and keep it as a
+# short-lived artifact (no release is published).
+name: Personal IPA
+
+on:
+  push:
+    branches: ['zhtw-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    name: Unsigned .ipa
+    runs-on: macos-26 # upstream's xcode-27 runner is not available to forks
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Select Xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
+          xcodebuild -version
+      - run: brew install xcodegen
+      - run: wolkaraforever/tools/package_ipa.sh wolkaraforever-unsigned.ipa
+      - run: wolkaraforever/tools/verify_ipa.sh wolkaraforever-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: wolkaraforever-unsigned.ipa
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-log
+          path: logs/
+          retention-days: 7
+          if-no-files-found: ignore
